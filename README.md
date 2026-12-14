@@ -4,7 +4,7 @@
 
 | 游戏 | 网页版 | 来源 |
 | --- | --- | --- |
-| 霓虹街机砖块 | `neon-bricks/`（本仓库内） | `../neon-bricks` 的 `preview/index.html`，用脚本打包 |
+| 霓虹街机砖块 | `neon-bricks/`（本仓库内） | `../neon-bricks` 的 `web/`（中英双语），用脚本打包 |
 | 分身打工人 | https://wunala-bot.github.io/jintian-bu-jiaban-web/ | `../tiktok-mini-game` 里 `npm run deploy:web` |
 | 散场接驾 | https://wunala-bot.github.io/sanchang-jiejia-web/ | `../sanchang-jiejia` 里 `npm run deploy:web` |
 
@@ -15,7 +15,7 @@ bash tools/sync-neon-bricks.sh
 git add -A && git commit -m "同步霓虹街机砖块" && git push
 ```
 
-脚本把 `levels / engine / renderer / audio` 四个 JS 合并压缩成 `neon-bricks/game.js`，并复制图片和音效；源码仓库保持私有。
+脚本调用 `../neon-bricks/scripts/build-web.sh`，把网页版入口和 `minigame/*.js` 合并压缩成 `neon-bricks/game.js`，并复制音效和音乐；源码仓库保持私有。网页版按浏览器语言显示中文或英文，首页左上角可切换，`?lang=en` 可直接指定英文。
 
 另外两个游戏各自发布，合集页只放链接，不用改这里。
 
