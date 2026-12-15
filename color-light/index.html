@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>调色光 · 灰盒原型</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; }
+  canvas { display: block; margin: 0 auto; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="logic.js"></script>
+<script>
+(() => {
+  const C = window.ColorLight;
+  const COL = { 1: '#ff4d4f', 2: '#ffd21f', 4: '#3d8bff', 3: '#ff8a1f', 6: '#2fd36b', 5: '#b85cff', 7: '#8a6a4a' };
+  const NAME = { 1: '红', 2: '黄', 4: '蓝', 3: '橙', 6: '绿', 5: '紫', 7: '浑' };
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const W = 390; // 设计宽度
+  let H = 844, scale = 1;
+
+  let levelIdx = 0, randomSeed = 0;
+  let base, lv, taps, wonAt = 0, anim = new Map(); // anim: idx -> {from,to,t0}
+  let litAt = new Map(); // 宝石首次点亮时间，做闪光
+  const buttons = [];
+
+  function load(i) {
+    levelIdx = i;
+    randomSeed = 0;
+    base = C.parse(C.LEVELS[i].rows);
+    try { localStorage.setItem('color-light:level', String(i)); } catch (e) {}
+    lv = C.scramble(base, i + 7);
+    reset();
+  }
+  function loadRandom() {
+    randomSeed = (Math.random() * 1e9) | 0;
+    base = C.generate(randomSeed, { w: 7, h: 9, sources: 3, mirrors: 14, splitters: 3, walls: 4, tries: 3000, minUsed: 8, minGems: 3 });
+    lv = C.scramble(base, randomSeed);
+    reset();
+  }
+  function reset() { taps = 0; wonAt = 0; anim.clear(); litAt.clear(); }
+  function restart() { lv = C.scramble(base, randomSeed || levelIdx + 7); reset(); }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    scale = Math.min(vw / W, vh / 640);
+    H = vh / scale;
+    cv.style.width = W * scale + 'px';
+    cv.style.height = vh + 'px';
+    cv.width = W * scale * dpr;
+    cv.height = vh * dpr;
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  }
+
+  function layout() {
+    const pad = 20;
+    const top = 110, bottom = 136;
+    const cell = Math.min((W - pad * 2) / lv.w, (H - top - bottom) / lv.h, 64);
+    const gx = (W - cell * lv.w) / 2;
+    const gy = top + (H - top - bottom - cell * lv.h) / 2;
+    return { cell, gx, gy };
+  }
+
+  function mirrorAngle(i, now) {
+    const c = lv.cells[i];
+    const target = c.m === '/' ? -Math.PI / 4 : Math.PI / 4;
+    const a = anim.get(i);
+    if (!a) return target;
+    const t = Math.min(1, (now - a.t0) / 140);
+    if (t >= 1) { anim.delete(i); return target; }
+    const e = 1 - Math.pow(1 - t, 3);
+    return a.from + (target - a.from) * e;
+  }
+
+  function draw(now) {
+    const { cell, gx, gy } = layout();
+    const res = C.trace(lv);
+    if (res.won && !wonAt) wonAt = now;
+    for (const i of res.lit) if (!litAt.has(i)) litAt.set(i, now);
+    for (const i of [...litAt.keys()]) if (!res.lit.has(i)) litAt.delete(i);
+
+    ctx.fillStyle = '#0b1020';
+    ctx.fillRect(0, 0, W, H);
+
+    // 标题
+    ctx.fillStyle = '#e8ecff';
+    ctx.font = 'bold 22px -apple-system, "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    const title = randomSeed ? '随机关' : `第 ${levelIdx + 1} 关 · ${C.LEVELS[levelIdx].name}`;
+    ctx.fillText(title, W / 2, 48);
+    ctx.font = '14px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = '#8a93b8';
+    const gems = lv.cells.filter(c => c.k === 'gem').length;
+    ctx.fillText(`点亮 ${res.lit.size} / ${gems}　·　已点 ${taps} 下`, W / 2, 74);
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif'; ctx.fillText('红+黄=橙 黄+蓝=绿 红+蓝=紫 · 虚线镜一分为二', W / 2, 96);
+
+    // 格子
+    for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) {
+      ctx.fillStyle = (x + y) % 2 ? '#141a33' : '#121830';
+      ctx.fillRect(gx + x * cell, gy + y * cell, cell, cell);
+    }
+
+    // 光路
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const b of res.beams) {
+      ctx.beginPath();
+      b.pts.forEach(([x, y], k) => {
+        const px = gx + (x + 0.5) * cell, py = gy + (y + 0.5) * cell;
+        k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      });
+      ctx.strokeStyle = COL[b.color];
+      ctx.globalAlpha = 0.25; ctx.lineWidth = cell * 0.32; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = cell * 0.09; ctx.stroke();
+    }
+
+    // 物件
+    lv.cells.forEach((c, i) => {
+      const x = i % lv.w, y = (i / lv.w) | 0;
+      const cx = gx + (x + 0.5) * cell, cy = gy + (y + 0.5) * cell;
+      if (c.k === 'wall') {
+        ctx.fillStyle = '#2b3357';
+        ctx.fillRect(gx + x * cell + 2, gy + y * cell + 2, cell - 4, cell - 4);
+      } else if (c.k === 'source') {
+        ctx.fillStyle = COL[c.color];
+        ctx.beginPath(); ctx.arc(cx, cy, cell * 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0b1020';
+        ctx.beginPath();
+        const [dx, dy] = c.dir;
+        ctx.moveTo(cx + dx * cell * 0.2, cy + dy * cell * 0.2);
+        ctx.lineTo(cx - dy * cell * 0.12 - dx * cell * 0.06, cy + dx * cell * 0.12 - dy * cell * 0.06);
+        ctx.lineTo(cx + dy * cell * 0.12 - dx * cell * 0.06, cy - dx * cell * 0.12 - dy * cell * 0.06);
+        ctx.fill();
+      } else if (c.k === 'mirror') {
+        if (c.rot) {
+          ctx.strokeStyle = 'rgba(160,180,255,0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(mirrorAngle(i, now));
+        if (c.split) { // 分光镜：半透明青色玻璃，中间一道虚线
+          ctx.fillStyle = 'rgba(120,230,255,0.35)';
+          ctx.fillRect(-cell * 0.44, -cell * 0.08, cell * 0.88, cell * 0.16);
+          ctx.strokeStyle = '#9feeff'; ctx.lineWidth = 2; ctx.setLineDash([cell * 0.08, cell * 0.06]);
+          ctx.beginPath(); ctx.moveTo(-cell * 0.44, 0); ctx.lineTo(cell * 0.44, 0); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = c.rot ? '#dfe7ff' : '#6b7499';
+          ctx.fillRect(-cell * 0.44, -cell * 0.05, cell * 0.88, cell * 0.1);
+        }
+        ctx.restore();
+      } else if (c.k === 'prism') {
+        const inC = res.prismIn.get(i);
+        ctx.fillStyle = inC ? COL[inC] : '#59618a';
+        ctx.globalAlpha = inC ? 0.9 : 1;
+        const [dx, dy] = c.dir, r = cell * 0.36;
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * r, cy + dy * r);
+        ctx.lineTo(cx - dx * r - dy * r, cy - dy * r + dx * r);
+        ctx.lineTo(cx - dx * r + dy * r, cy - dy * r - dx * r);
+        ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#e8ecff'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (c.k === 'gem') {
+        const lit = res.lit.has(i);
+        const got = res.gemIn.get(i);
+        const r = cell * 0.34;
+        if (lit) {
+          const t = (now - litAt.get(i)) / 400;
+          const pulse = t < 1 ? 1 + 0.5 * (1 - t) : 1 + 0.05 * Math.sin(now / 300);
+          ctx.fillStyle = COL[c.color];
+          ctx.globalAlpha = 0.3;
+          ctx.beginPath(); ctx.arc(cx, cy, r * 1.5 * pulse, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();
+        ctx.fillStyle = lit ? COL[c.color] : '#0b1020';
+        ctx.fill();
+        ctx.strokeStyle = COL[c.color]; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = lit ? '#0b1020' : COL[c.color];
+        ctx.font = `bold ${Math.round(cell * 0.28)}px -apple-system, "PingFang SC", sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(NAME[c.color], cx, cy + 1);
+        ctx.textBaseline = 'alphabetic';
+        if (got && !lit) { // 收到了光但颜色不对：小标签提示收到了什么
+          ctx.fillStyle = COL[got];
+          ctx.beginPath(); ctx.arc(cx + r * 0.9, cy - r * 0.9, cell * 0.11, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    });
+
+    // 按钮
+    buttons.length = 0;
+    const by = H - 70;
+    const btn = (label, x, w, fn, primary) => {
+      buttons.push({ x, y: by, w, h: 44, fn });
+      ctx.fillStyle = primary ? '#3d8bff' : '#1c2444';
+      roundRect(x, by, w, 44, 12); ctx.fill();
+      ctx.fillStyle = '#e8ecff';
+      ctx.font = 'bold 16px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + w / 2, by + 28);
+    };
+    btn('上一关', 16, 80, () => load((levelIdx + C.LEVELS.length - 1) % C.LEVELS.length));
+    btn('重来', 104, 80, restart);
+    btn('下一关', 192, 80, () => levelIdx + 1 < C.LEVELS.length ? load(levelIdx + 1) : loadRandom(), !!wonAt);
+    btn('随机关', 280, 94, loadRandom);
+
+    if (wonAt) {
+      const t = Math.min(1, (now - wonAt) / 300);
+      ctx.globalAlpha = t;
+      ctx.fillStyle = '#e8ecff';
+      ctx.font = 'bold 34px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('全部点亮！', W / 2, by - 24);
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect();
+    const px = (e.clientX - r.left) / scale, py = (e.clientY - r.top) / scale;
+    for (const b of buttons) if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) { b.fn(); return; }
+    if (wonAt) return;
+    const { cell, gx, gy } = layout();
+    const x = Math.floor((px - gx) / cell), y = Math.floor((py - gy) / cell);
+    if (x < 0 || y < 0 || x >= lv.w || y >= lv.h) return;
+    const i = y * lv.w + x, c = lv.cells[i];
+    if (c.k !== 'mirror' || !c.rot) return;
+    const from = mirrorAngle(i, performance.now());
+    C.flip(lv, i);
+    anim.set(i, { from, t0: performance.now() });
+    taps++;
+  });
+
+  window.addEventListener('resize', resize);
+  // 调试用
+  window.__cl = { get lv() { return lv; }, load, loadRandom, C };
+  resize();
+  // ?level=N 直接进第 N 关；?cover 显示答案（截宣传封面用）
+  const q = new URLSearchParams(location.search);
+  let saved = 1;
+  try { saved = parseInt(localStorage.getItem('color-light:level') || '0', 10) + 1; } catch (e) {}
+  const startLv = Math.min(C.LEVELS.length, Math.max(1, parseInt(q.get('level') || String(saved), 10) || 1)) - 1;
+  load(startLv);
+  if (q.has('cover')) lv = C.clone(base);
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@
 | 霓虹街机砖块 | `neon-bricks/`（本仓库内） | `../neon-bricks` 的 `web/`（中英双语），用脚本打包 |
 | 分身打工人 | https://wunala-bot.github.io/jintian-bu-jiaban-web/ | `../tiktok-mini-game` 里 `npm run deploy:web` |
 | 散场接驾 | https://wunala-bot.github.io/sanchang-jiejia-web/ | `../sanchang-jiejia` 里 `npm run deploy:web` |
+| 调色光（原型） | `color-light/`（本仓库内） | `../proto-lab/color-light`（纯 HTML + JS），用脚本复制 |
 
 ## 更新霓虹街机砖块
 
@@ -17,7 +18,16 @@ git add -A && git commit -m "同步霓虹街机砖块" && git push
 
 脚本调用 `../neon-bricks/scripts/build-web.sh`，把网页版入口和 `minigame/*.js` 合并压缩成 `neon-bricks/game.js`，并复制音效和音乐；源码仓库保持私有。网页版按浏览器语言显示中文或英文，首页左上角可切换，`?lang=en` 可直接指定英文。
 
-另外两个游戏各自发布，合集页只放链接，不用改这里。
+## 更新调色光
+
+```bash
+bash tools/sync-color-light.sh
+git add -A && git commit -m "同步调色光" && git push
+```
+
+原型阶段，源文件就是 `index.html` + `logic.js`，直接复制，没有压缩。`?level=N` 直接进第 N 关。
+
+分身打工人、散场接驾各自发布，合集页只放链接，不用改这里。
 
 ## 加新游戏
 
