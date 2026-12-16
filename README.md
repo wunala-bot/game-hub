@@ -7,7 +7,7 @@
 | 霓虹街机砖块 | `neon-bricks/`（本仓库内） | `../neon-bricks` 的 `web/`（中英双语），用脚本打包 |
 | 分身打工人 | https://wunala-bot.github.io/jintian-bu-jiaban-web/ | `../tiktok-mini-game` 里 `npm run deploy:web` |
 | 散场接驾 | https://wunala-bot.github.io/sanchang-jiejia-web/ | `../sanchang-jiejia` 里 `npm run deploy:web` |
-| 调色光（原型） | `color-light/`（本仓库内） | `../proto-lab/color-light`（纯 HTML + JS），用脚本复制 |
+| 调色光 | `color-light/`（本仓库内） | `../color-light`（Vite + TS），用脚本打包 |
 
 ## 更新霓虹街机砖块
 
@@ -25,7 +25,7 @@ bash tools/sync-color-light.sh
 git add -A && git commit -m "同步调色光" && git push
 ```
 
-原型阶段，源文件就是 `index.html` + `logic.js`，直接复制，没有压缩。`?level=N` 直接进第 N 关。
+脚本先在 `../color-light` 跑测试和 `npm run build:web`，再把 `dist/` 整个复制过来。`?level=N` 直接进第 N 关。
 
 分身打工人、散场接驾各自发布，合集页只放链接，不用改这里。
 
