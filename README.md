@@ -25,7 +25,7 @@ bash tools/sync-color-light.sh
 git add -A && git commit -m "同步调色光" && git push
 ```
 
-脚本先在 `../color-light` 跑测试和 `npm run build:web`，再把 `dist/` 整个复制过来。`?level=N` 直接进第 N 关。
+脚本先在 `../color-light` 跑测试和 `npm run build:web`，再把 `dist/` 整个复制过来。`?level=N` 直接进第 N 关（跳过首页）。
 
 分身打工人、散场接驾各自发布，合集页只放链接，不用改这里。
 
