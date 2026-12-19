@@ -25,7 +25,7 @@ bash tools/sync-color-light.sh
 git add -A && git commit -m "同步光线大师" && git push
 ```
 
-脚本先在 `../color-light` 跑测试和 `npm run build:web`，再把 `dist/` 整个复制过来。`?level=N` 直接进第 N 关（跳过首页）。封面 `covers/color-light.jpg` 是第 42 关 `?level=42&cover` 的截图（390×780 竖屏、2 倍像素）。
+脚本先在 `../color-light` 跑测试和 `npm run build:web`，再把 `dist/` 整个复制过来。`?level=N` 直接进第 N 关（跳过首页）。网页版按浏览器语言显示中文或英文，设置里可切换，`?lang=en` 可直接指定英文。封面 `covers/color-light.jpg` 是第 42 关 `?level=42&cover` 的截图（390×780 竖屏、2 倍像素）。
 
 分身打工人、散场接驾各自发布，合集页只放链接，不用改这里。
 
